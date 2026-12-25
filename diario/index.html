@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diário de Campo</title>
+  <meta name="theme-color" content="#121212">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Diário de Campo">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <style>
+    :root {
+      --bg: #121212; --surface: #1e1e1e; --surface2: #262626;
+      --text: #f3f4f6; --dim: #9ca3af; --border: #333;
+      --accent: #2563eb; --accent-text: #fff; --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: 16px 14px 40px; max-width: 480px; margin-inline: auto;
+    }
+    h1 { font-size: 20px; margin: 4px 0 2px; }
+    .sub { font-size: 12.5px; color: var(--dim); margin-bottom: 16px; }
+    label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--dim); margin: 14px 0 5px; }
+    input[type="text"], textarea {
+      width: 100%; padding: 11px 12px; font-size: 16px; color: var(--text);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    }
+    textarea { resize: vertical; line-height: 1.45; }
+    .row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 12px; margin-bottom: 6px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      font-size: 15px;
+    }
+    .pill {
+      border: 1px solid var(--border); border-radius: 999px; padding: 6px 16px;
+      font-size: 13.5px; font-weight: 700; cursor: pointer;
+      background: var(--surface2); color: var(--text); min-width: 118px;
+    }
+    .pill.done { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .pill.loss-on { background: var(--danger); color: #fff; border-color: var(--danger); }
+    button.big {
+      width: 100%; padding: 13px; border-radius: 10px; font-size: 15.5px;
+      font-weight: 700; cursor: pointer; margin-top: 10px;
+    }
+    .primary { background: var(--accent); color: var(--accent-text); border: none; }
+    .ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .surface-btn { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .hint { font-size: 12.5px; color: var(--dim); line-height: 1.55; margin-top: 16px; }
+    .entry {
+      padding: 11px 12px; margin-bottom: 8px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .entry .meta { font-size: 12px; color: var(--dim); }
+    .entry .title { font-size: 15px; font-weight: 700; margin: 2px 0; }
+    .entry .actions { display: flex; gap: 8px; margin-top: 8px; }
+    .entry .actions button {
+      flex: 1; padding: 8px; border-radius: 8px; font-size: 13.5px; font-weight: 600;
+      background: var(--surface2); color: var(--text); border: 1px solid var(--border); cursor: pointer;
+    }
+    .toast {
+      position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(80px);
+      background: #16a34a; color: #fff; padding: 11px 20px; border-radius: 999px;
+      font-size: 14.5px; font-weight: 700; transition: transform .25s; z-index: 9;
+      box-shadow: 0 6px 24px rgba(0,0,0,.45); white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <h1>📓 Diário de Campo</h1>
+  <div class="sub">Notas de campo rápidas — funciona offline, fica tudo no seu celular.</div>
+
+  <label for="site">SITE</label>
+  <input type="text" id="site" placeholder="Ex.: SJC26" autocomplete="off">
+
+  <label for="span">TRECHO / SPAN</label>
+  <input type="text" id="span" placeholder="Ex.: SLS24120" autocomplete="off">
+
+  <label for="reach">ALCANCE DO SPAN</label>
+  <input type="text" id="reach" placeholder="Ex.: 432 fibras" autocomplete="off">
+
+  <label>STATUS — TOCA PRA MARCAR</label>
+  <div id="statuses"></div>
+
+  <div class="row" style="margin-top:12px;">
+    <span>⚠️ Perda significativa</span>
+    <button class="pill" id="loss">Não</button>
+  </div>
+
+  <label for="notes">NOTAS</label>
+  <textarea id="notes" rows="3" placeholder="Escreve ou dita a nota…"></textarea>
+  <button class="big surface-btn" id="dictate">🎙️ Ditar nota em português</button>
+
+  <label for="summary">RESUMO EM INGLÊS (PODE EDITAR)</label>
+  <textarea id="summary" rows="4"></textarea>
+  <button class="big primary" id="copy">📋 Copiar resumo em inglês</button>
+  <button class="big surface-btn" id="save">💾 Salvar no diário</button>
+  <button class="big ghost" id="newEntry">➕ Novo registro (limpar campos)</button>
+
+  <label style="margin-top:26px;">REGISTROS SALVOS</label>
+  <div id="entries"></div>
+
+  <div class="hint">
+    Pra instalar: no Android, abre no Chrome e toca em “Instalar aplicativo”.
+    No iPhone, abre no Safari, Compartilhar → “Adicionar à Tela de Início”.
+    Depois de instalado, abre sem internet. O ditado por voz precisa de internet
+    no momento de ditar; o resto funciona offline.
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  const STATUS_DEFS = [
+    ['splicing', 'Emendas', 'Splicing'],
+    ['otdr', 'OTDR', 'OTDR'],
+    ['olts', 'OLTS', 'OLTS'],
+    ['reports', 'Relatórios', 'Reports'],
+    ['cmax', 'CMAX', 'CMAX'],
+    ['cdpmd', 'CDPMD', 'CDPMD']
+  ];
+  const $ = (id) => document.getElementById(id);
+  const state = { status: {}, loss: false, summaryEdited: false };
+  STATUS_DEFS.forEach(([key]) => state.status[key] = false);
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function renderStatuses() {
+    const box = $('statuses');
+    box.innerHTML = '';
+    STATUS_DEFS.forEach(([key, pt]) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const name = document.createElement('span');
+      name.textContent = pt;
+      const btn = document.createElement('button');
+      btn.className = 'pill' + (state.status[key] ? ' done' : '');
+      btn.textContent = state.status[key] ? '✅ Feito' : '⏳ Pendente';
+      btn.onclick = () => { state.status[key] = !state.status[key]; renderStatuses(); refresh(); };
+      row.append(name, btn);
+      box.appendChild(row);
+    });
+  }
+
+  function buildSummary() {
+    const site = $('site').value.trim();
+    const span = $('span').value.trim();
+    const reach = $('reach').value.trim();
+    const notes = $('notes').value.trim();
+    const parts = [];
+    let head = '';
+    if (site) head += 'Site ' + site;
+    if (span) head += (head ? ', ' : '') + 'span ' + span;
+    if (reach) head += ' (' + reach + ')';
+    if (head) parts.push(head + '.');
+    const st = STATUS_DEFS.map(([key, , en]) =>
+      en + ' ' + (state.status[key] ? 'done' : 'pending')).join(', ');
+    parts.push(st.charAt(0).toUpperCase() + st.slice(1) + '.');
+    parts.push(state.loss ? 'Significant loss found.' : 'No significant loss.');
+    if (notes) parts.push('Note: ' + notes);
+    return parts.join(' ');
+  }
+
+  function refresh() {
+    if (!state.summaryEdited) $('summary').value = buildSummary();
+    saveDraft();
+  }
+
+  // ---- draft autosave ----
+  const DRAFT_KEY = 'diario-de-campo-draft-v1';
+  function saveDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        site: $('site').value, span: $('span').value, reach: $('reach').value,
+        notes: $('notes').value, status: state.status, loss: state.loss
+      }));
+    } catch (e) {}
+  }
+  function loadDraft() {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (!d) return;
+      $('site').value = d.site || '';
+      $('span').value = d.span || '';
+      $('reach').value = d.reach || '';
+      $('notes').value = d.notes || '';
+      Object.assign(state.status, d.status || {});
+      state.loss = !!d.loss;
+    } catch (e) {}
+  }
+
+  // ---- entries ----
+  const ENTRIES_KEY = 'diario-de-campo-entries-v1';
+  function loadEntries() {
+    try { return JSON.parse(localStorage.getItem(ENTRIES_KEY) || '[]'); }
+    catch (e) { return []; }
+  }
+  function storeEntries(list) {
+    try { localStorage.setItem(ENTRIES_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function renderEntries() {
+    const box = $('entries');
+    const list = loadEntries();
+    box.innerHTML = '';
+    if (!list.length) {
+      box.innerHTML = '<div class="hint" style="margin-top:0;">Nenhum registro salvo ainda.</div>';
+      return;
+    }
+    list.forEach((e, i) => {
+      const div = document.createElement('div');
+      div.className = 'entry';
+      const when = new Date(e.ts).toLocaleString('pt-BR');
+      div.innerHTML = '<div class="meta"></div><div class="title"></div>';
+      div.querySelector('.meta').textContent = when;
+      div.querySelector('.title').textContent =
+        [e.site, e.span].filter(Boolean).join(' — ') || '(sem site/trecho)';
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const load = document.createElement('button');
+      load.textContent = 'Abrir';
+      load.onclick = () => {
+        $('site').value = e.site || '';
+        $('span').value = e.span || '';
+        $('reach').value = e.reach || '';
+        $('notes').value = e.notes || '';
+        Object.assign(state.status, e.status || {});
+        state.loss = !!e.loss;
+        state.summaryEdited = false;
+        renderStatuses(); renderLoss(); refresh();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      const copy = document.createElement('button');
+      copy.textContent = 'Copiar resumo';
+      copy.onclick = () => copyText(e.summary || '');
+      const del = document.createElement('button');
+      del.textContent = 'Apagar';
+      del.onclick = () => {
+        if (!confirm('Apagar este registro?')) return;
+        const l = loadEntries(); l.splice(i, 1); storeEntries(l); renderEntries();
+        toast('Registro apagado');
+      };
+      actions.append(load, copy, del);
+      div.appendChild(actions);
+      box.appendChild(div);
+    });
+  }
+
+  function renderLoss() {
+    const b = $('loss');
+    b.textContent = state.loss ? 'Sim' : 'Não';
+    b.className = 'pill' + (state.loss ? ' loss-on' : '');
+  }
+  $('loss').onclick = () => { state.loss = !state.loss; renderLoss(); refresh(); };
+
+  ['site', 'span', 'reach', 'notes'].forEach((id) =>
+    $(id).addEventListener('input', refresh));
+  $('summary').addEventListener('input', () => { state.summaryEdited = true; });
+
+  function copyText(text) {
+    const done = () => toast('Resumo copiado ✅');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else fallbackCopy(text, done);
+  }
+  function fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); }
+    catch (e) { toast('Não consegui copiar — seleciona e copia na mão'); }
+    ta.remove();
+  }
+  $('copy').onclick = () => copyText($('summary').value);
+
+  $('save').onclick = () => {
+    const list = loadEntries();
+    list.unshift({
+      ts: Date.now(),
+      site: $('site').value.trim(), span: $('span').value.trim(),
+      reach: $('reach').value.trim(), notes: $('notes').value.trim(),
+      status: { ...state.status }, loss: state.loss,
+      summary: $('summary').value
+    });
+    storeEntries(list);
+    renderEntries();
+    toast('Salvo no diário 💾');
+  };
+
+  $('newEntry').onclick = () => {
+    if (!confirm('Limpar os campos pra um novo registro?')) return;
+    ['site', 'span', 'reach', 'notes'].forEach((id) => $(id).value = '');
+    STATUS_DEFS.forEach(([key]) => state.status[key] = false);
+    state.loss = false; state.summaryEdited = false;
+    renderStatuses(); renderLoss(); refresh();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // ---- dictation (pt-BR) ----
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const dictateBtn = $('dictate');
+  if (!SR) {
+    dictateBtn.textContent = '🎙️ Ditado não suportado neste navegador';
+    dictateBtn.disabled = true;
+    dictateBtn.style.opacity = '.55';
+  } else {
+    let rec = null, listening = false;
+    dictateBtn.onclick = () => {
+      if (listening && rec) { rec.stop(); return; }
+      rec = new SR();
+      rec.lang = 'pt-BR';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onstart = () => { listening = true; dictateBtn.textContent = '⏹️ Ouvindo… toca pra parar'; };
+      rec.onend = () => { listening = false; dictateBtn.textContent = '🎙️ Ditar nota em português'; };
+      rec.onerror = (e) => {
+        listening = false;
+        dictateBtn.textContent = '🎙️ Ditar nota em português';
+        toast(e.error === 'not-allowed'
+          ? 'Permite o microfone pra ditar'
+          : 'Ditado falhou — precisa de internet');
+      };
+      rec.onresult = (e) => {
+        const text = e.results[0][0].transcript.trim();
+        const notes = $('notes');
+        notes.value = (notes.value.trim() ? notes.value.trim() + ' ' : '') + text;
+        refresh();
+      };
+      rec.start();
+    };
+  }
+
+  loadDraft();
+  renderStatuses();
+  renderLoss();
+  renderEntries();
+  refresh();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
